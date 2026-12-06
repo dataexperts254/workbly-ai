@@ -176,7 +176,7 @@ router.get('/providers', async (_req, res) => {
     const [providers, verifications, categories] = await Promise.all([
       db.select().from(jobProviders).orderBy(desc(jobProviders.createdAt)),
       db.select().from(providerVerifications).orderBy(desc(providerVerifications.verifiedAt)),
-      db.select().from(jobCategories).orderBy(jobCategories.sortOrder),
+      db.select().from(jobCategories).where(eq(jobCategories.isActive, true)).orderBy(jobCategories.sortOrder),
     ]);
     return res.json({ providers, verifications, categories });
   } catch (error) {

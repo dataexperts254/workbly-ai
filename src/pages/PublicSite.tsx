@@ -371,9 +371,7 @@ export function PublicSite({
               <div className="max-w-[1040px] mx-auto px-4 sm:px-6 pt-16 pb-24 sm:pt-20 sm:pb-28 lg:pt-24 lg:pb-32 text-center">
                 <div className="inline-block p-[1px] rounded-full bg-gradient-to-r from-[#22D3EE] to-[#A3E635] mb-8">
                   <div className="bg-[#E4FFFF] px-5 py-2 rounded-full text-xs sm:text-sm font-medium text-[#111418] inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1 tabular-nums">
-                    <span>{overview?.stats.totalCategories ?? 17} work categories</span>
-                    <span aria-hidden="true" className="text-slate-400">·</span>
-                    <span>$1 = KES {rate.toFixed(2)} M-Pesa</span>
+                    <span>{overview?.stats.totalCategories ?? 6} job categories</span>
                     <span aria-hidden="true" className="text-slate-400">·</span>
                     <span>{overview?.referralCommissionPct ?? 10}% referral commission</span>
                   </div>
@@ -384,7 +382,7 @@ export function PublicSite({
                 </h1>
 
                 <p className="mt-6 text-base sm:text-lg text-[#1E293B] leading-relaxed max-w-xl mx-auto">
-                  Workaby AI provides curated opportunities in AI training, data annotation, surveys, and remote digital tasks — priced in USD with M-Pesa checkout.
+                  Workaby AI provides curated opportunities in Swahili translation, simple entry, Excel tasks, AI removal, prompt writing, and AI jobs — priced in USD with M-Pesa checkout.
                 </p>
 
                 <div className="mt-9 flex justify-center">
@@ -473,16 +471,16 @@ export function PublicSite({
               </div>
             </section>
 
-            {/* Job Categories (All 17) */}
+            {/* Job Categories */}
             <section className="bg-[#F8FAFC] border-y border-slate-200 py-16">
               <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
                   <div>
                     <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#111418]">
-                      17 Specialized Work Categories
+                      {categories.length || 6} Specialized Job Categories
                     </h2>
                     <p className="text-sm text-slate-600 mt-1">
-                      From AI response evaluation and data annotation to Swahili transcription and legitimate academic tutoring.
+                      Swahili translation, simple entry, simple Excel tasks, AI removal, prompt writing, and AI jobs.
                     </p>
                   </div>
                   <button
@@ -490,7 +488,7 @@ export function PublicSite({
                     onClick={() => navigate('/categories')}
                     className="text-sm font-semibold text-[#111418] hover:text-[#2563EB] whitespace-nowrap shrink-0"
                   >
-                    Explore all 17 categories
+                    Explore all {categories.length || 6} categories
                   </button>
                 </div>
 
@@ -777,7 +775,7 @@ export function PublicSite({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search AI evaluation, surveys, transcription..."
+                  placeholder="Search Swahili translation, entry, Excel, AI removal, prompts..."
                   className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
@@ -786,7 +784,7 @@ export function PublicSite({
                 onChange={(e) => setSelectedCategorySlug(e.target.value)}
                 className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
               >
-                <option value="">All 17 Categories</option>
+                <option value="">All Job Categories</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.slug}>
                     {c.name}
@@ -893,7 +891,7 @@ export function PublicSite({
               Marketplace Job Categories
             </h1>
             <p className="text-sm text-slate-600 mt-1 mb-8">
-              Explore all 17 centrally managed digital work verticals on Workaby AI.
+              Explore all {categories.length || 6} centrally managed digital job categories on Workaby AI.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {categories.map((cat) => (
@@ -1245,7 +1243,7 @@ export function PublicSite({
             </h1>
             <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4 text-sm text-slate-700 leading-relaxed">
               <p>
-                Workaby AI connects Kenyan and global remote workers with centrally vetted online tasks across 17 digital categories. Unlike open classifieds, administrators verify providers, validate instructions, and audit task submissions before releasing USD earnings.
+                Workaby AI connects Kenyan and global remote workers with centrally vetted online tasks across {overview?.stats.totalCategories ?? 6} focused digital categories. Unlike open classifieds, administrators verify providers, validate instructions, and audit task submissions before releasing USD earnings.
               </p>
               <p>
                 Weekly job allocations reset automatically on the Africa/Nairobi schedule based on your active membership tier: Free Members receive 2 jobs/week (unverified providers), Verified & Pro Workers receive 10 jobs/week including verified providers, and Top-Rated Members access unlimited eligible opportunities.

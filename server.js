@@ -708,8 +708,9 @@ var createPool = () => {
       global._postgresPool = new Pool({
         connectionString: process.env.DATABASE_URL || process.env.POSTGRES_URL,
         ssl: { rejectUnauthorized: false },
-        max: 10,
-        connectionTimeoutMillis: 15e3
+        max: 5,
+        idleTimeoutMillis: 1e4,
+        connectionTimeoutMillis: 8e3
       });
     } else {
       global._postgresPool = new Pool({
@@ -717,8 +718,8 @@ var createPool = () => {
         user: process.env.SQL_USER,
         password: process.env.SQL_PASSWORD,
         database: process.env.SQL_DB_NAME,
-        max: 10,
-        connectionTimeoutMillis: 15e3
+        max: 5,
+        connectionTimeoutMillis: 3e3
       });
     }
     global._postgresPool.on("error", (err) => {
@@ -737,6 +738,7 @@ async function ensureSeeded() {
     seedPromise = runIdempotentSeed().catch((err) => {
       seedPromise = null;
       console.error("Seed check error:", err);
+      throw err;
     });
   }
   return seedPromise;
@@ -907,30 +909,84 @@ async function runIdempotentSeed() {
     });
   }
   const categorySeeds = [
-    { slug: "online-surveys", name: "Online Surveys", description: "Consumer research questionnaires, product feedback studies, and East Africa market pulse surveys.", iconName: "ClipboardList", isPremium: false, sortOrder: 1 },
-    { slug: "ai-training", name: "AI Training", description: "Structured prompt engineering, instruction following, and RLHF model alignment workflows.", iconName: "Cpu", isPremium: true, sortOrder: 2 },
-    { slug: "ai-data-annotation", name: "AI Data Annotation", description: "Precision bounding boxes, entity tagging, and multimodal dataset annotation.", iconName: "Tags", isPremium: true, sortOrder: 3 },
-    { slug: "ai-response-evaluation", name: "AI Response Evaluation", description: "Side-by-side LLM response grading for factuality, reasoning clarity, and safety.", iconName: "CheckSquare", isPremium: true, sortOrder: 4 },
-    { slug: "ai-model-testing", name: "AI Model Testing", description: "Adversarial edge-case testing, hallucination audits, and multilingual benchmark QA.", iconName: "ShieldCheck", isPremium: true, sortOrder: 5 },
-    { slug: "data-collection", name: "Data Collection", description: "Verified public registry gathering, Swahili/English voice prompts, and structured field datasets.", iconName: "Database", isPremium: false, sortOrder: 6 },
-    { slug: "data-labelling", name: "Data Labelling", description: "Classification, sentiment tagging, and taxonomy mapping for machine learning pipelines.", iconName: "Layers", isPremium: false, sortOrder: 7 },
-    { slug: "transcription", name: "Transcription", description: "Clean verbatim and timestamped audio-to-text transcription in English, Swahili, and Sheng.", iconName: "Mic", isPremium: false, sortOrder: 8 },
-    { slug: "content-writing", name: "Content Writing", description: "Technical documentation, localized SaaS guides, and editorial copywriting assignments.", iconName: "PenTool", isPremium: false, sortOrder: 9 },
-    { slug: "research-assistance", name: "Research Assistance", description: "Literature synthesis, market sizing briefs, and cited secondary research support.", iconName: "Search", isPremium: true, sortOrder: 10 },
-    { slug: "academic-tutoring", name: "Academic Tutoring", description: "Legitimate tutoring, structured editing, study guide review, and learning assistance.", iconName: "GraduationCap", isPremium: true, sortOrder: 11 },
-    { slug: "virtual-assistance", name: "Virtual Assistance", description: "Inbox triage, calendar operations, CRM hygiene, and remote executive support.", iconName: "Headphones", isPremium: false, sortOrder: 12 },
-    { slug: "data-entry", name: "Data Entry", description: "High-accuracy spreadsheet normalization, invoice digitization, and catalog updates.", iconName: "Table", isPremium: false, sortOrder: 13 },
-    { slug: "image-annotation", name: "Image Annotation", description: "Polygon segmentation, OCR verification, and retail shelf recognition tagging.", iconName: "Image", isPremium: true, sortOrder: 14 },
-    { slug: "video-annotation", name: "Video Annotation", description: "Temporal action tracking, frame-level object labeling, and scene event tagging.", iconName: "Video", isPremium: true, sortOrder: 15 },
-    { slug: "translation", name: "Translation", description: "Human-reviewed Swahili, Kikuyu, Luo, and French-English localization tasks.", iconName: "Languages", isPremium: true, sortOrder: 16 },
-    { slug: "other-online-freelance-tasks", name: "Other Online Freelance Tasks", description: "Curated micro-projects, QA usability tests, and specialized digital operations.", iconName: "Briefcase", isPremium: false, sortOrder: 17 }
+    {
+      slug: "swahili-translation-jobs",
+      name: "Swahili Translation Jobs",
+      description: "English-to-Swahili and Swahili-to-English document, audio, subtitle, and product localization tasks.",
+      iconName: "Languages",
+      isPremium: true,
+      isActive: true,
+      sortOrder: 1
+    },
+    {
+      slug: "simple-entry-jobs",
+      name: "Simple Entry Jobs",
+      description: "Straightforward receipt entry, form digitization, listing verification, and clean record updates.",
+      iconName: "Table",
+      isPremium: false,
+      isActive: true,
+      sortOrder: 2
+    },
+    {
+      slug: "simple-excel-tasks",
+      name: "Simple Excel Tasks",
+      description: "Spreadsheet cleanup, duplicate removal, basic SUM/VLOOKUP formulas, and CSV row verification.",
+      iconName: "FileSpreadsheet",
+      isPremium: false,
+      isActive: true,
+      sortOrder: 3
+    },
+    {
+      slug: "ai-removal-jobs",
+      name: "AI Removal Jobs",
+      description: "Humanize AI-generated drafts, strip robotic phrasing and watermarks, and review AI background removal QA.",
+      iconName: "Eraser",
+      isPremium: true,
+      isActive: true,
+      sortOrder: 4
+    },
+    {
+      slug: "prompt-writing-jobs",
+      name: "Prompt Writing Jobs",
+      description: "Write clear prompts, structured instructions, and English/Swahili test scenarios for AI assistants.",
+      iconName: "PenTool",
+      isPremium: true,
+      isActive: true,
+      sortOrder: 5
+    },
+    {
+      slug: "ai-jobs",
+      name: "AI Jobs",
+      description: "AI response evaluation, dataset labelling, model accuracy audits, and human-in-the-loop quality tasks.",
+      iconName: "Cpu",
+      isPremium: true,
+      isActive: true,
+      sortOrder: 6
+    }
   ];
+  const activeCategorySlugs = categorySeeds.map((c) => c.slug);
   for (const c of categorySeeds) {
-    await db.insert(jobCategories).values(c).onConflictDoNothing();
+    await db.insert(jobCategories).values(c).onConflictDoUpdate({
+      target: jobCategories.slug,
+      set: {
+        name: c.name,
+        description: c.description,
+        iconName: c.iconName,
+        isPremium: c.isPremium,
+        isActive: true,
+        sortOrder: c.sortOrder
+      }
+    });
   }
+  await db.update(jobCategories).set({ isActive: false }).where(
+    sql`${jobCategories.slug} NOT IN (${sql.join(
+      activeCategorySlugs.map((s) => sql`${s}`),
+      sql`, `
+    )})`
+  );
   const providerCount = await db.select({ count: sql`count(*)::int` }).from(jobProviders);
   if ((providerCount[0]?.count ?? 0) === 0) {
-    const insertedProviders = await db.insert(jobProviders).values([
+    await db.insert(jobProviders).values([
       {
         name: "Savannah AI Labs (Sample Verified)",
         websiteUrl: "https://example.com/savannah-ai",
@@ -938,29 +994,29 @@ async function runIdempotentSeed() {
         classification: "verified",
         verificationStatus: "verified",
         reliabilityScore: 98,
-        partnershipNotes: "Sample verified partner for AI response evaluation and Swahili NLP datasets.",
+        partnershipNotes: "Sample verified partner for Swahili translation, prompt writing, AI removal, and AI jobs.",
         contactEmail: "ops@savannah-sample.example",
         isSample: true
       },
       {
         name: "Nairobi Digital Research Panel (Sample Unverified)",
         websiteUrl: "https://example.com/nairobi-panel",
-        sourceUrl: "https://example.com/nairobi-panel/surveys",
+        sourceUrl: "https://example.com/nairobi-panel/tasks",
         classification: "unverified",
         verificationStatus: "pending",
         reliabilityScore: 82,
-        partnershipNotes: "Sample unverified open-web survey aggregator accessible to Free Members.",
+        partnershipNotes: "Sample unverified starter entry feed accessible to Free Members.",
         contactEmail: "panel@nairobi-sample.example",
         isSample: true
       },
       {
-        name: "Equinox Vision Datasets (Sample Verified)",
-        websiteUrl: "https://example.com/equinox-vision",
-        sourceUrl: "https://example.com/equinox-vision/tasks",
+        name: "Equinox Data Operations (Sample Verified)",
+        websiteUrl: "https://example.com/equinox-data",
+        sourceUrl: "https://example.com/equinox-data/tasks",
         classification: "verified",
         verificationStatus: "verified",
         reliabilityScore: 95,
-        partnershipNotes: "Sample verified enterprise computer vision & video annotation partner.",
+        partnershipNotes: "Sample verified partner for simple entry, Excel tasks, and AI cleanup QA.",
         contactEmail: "datasets@equinox-sample.example",
         isSample: true
       },
@@ -975,436 +1031,476 @@ async function runIdempotentSeed() {
         contactEmail: "tasks@kazimicro-sample.example",
         isSample: true
       }
-    ]).returning();
-    const catRows = await db.select().from(jobCategories);
-    const catBySlug = new Map(catRows.map((c) => [c.slug, c.id]));
-    const verifiedSavannah = insertedProviders[0].id;
-    const unverifiedPanel = insertedProviders[1].id;
-    const verifiedEquinox = insertedProviders[2].id;
-    const unverifiedKazi = insertedProviders[3].id;
-    const thirtyDaysLater = new Date(Date.now() + 30 * 24 * 60 * 60 * 1e3);
-    const now = /* @__PURE__ */ new Date();
-    const sampleJobs = [
-      // Only 2 Free-tier micro-tasks paying very small amounts ($0.01 - $0.02)
-      {
-        jobCode: "WRK-SAMPLE-101",
-        title: "Quick 3-Question Mobile Checkout Poll",
-        description: "Answer 3 rapid multiple-choice questions on mobile wallet checkout speed in Kenya.",
-        categoryId: catBySlug.get("online-surveys"),
-        providerId: unverifiedPanel,
-        sourceUrl: "https://example.com/nairobi-panel/quick-poll",
-        instructions: "Select your answers for all 3 prompts and paste your poll completion code.",
-        requiredSkillsJson: ["Basic English", "Attention to Detail"],
-        difficulty: "beginner",
-        estimatedDuration: "3 mins",
-        rewardUsd: "0.01",
-        availablePositions: 50,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["free", "verified", "pro", "top_rated"],
-        minTier: "free",
-        submissionRequirements: "Submit poll completion code.",
-        paymentConditions: "Free micro-task \xB7 Paid in USD upon QA check.",
-        status: "published",
-        isFeatured: true,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-102",
-        title: "Single Receipt Total Verification Tag",
-        description: "Verify total amount and merchant category on 2 anonymized retail receipt snippets.",
-        categoryId: catBySlug.get("data-entry"),
-        providerId: unverifiedKazi,
-        sourceUrl: "https://example.com/kazimicro/receipt-tag",
-        instructions: "Confirm receipt total matches printed subtotal and select retail category.",
-        requiredSkillsJson: ["Basic Typing", "Accuracy"],
-        difficulty: "beginner",
-        estimatedDuration: "5 mins",
-        rewardUsd: "0.02",
-        availablePositions: 40,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["free", "verified", "pro", "top_rated"],
-        minTier: "free",
-        submissionRequirements: "Paste verified receipt total and category.",
-        paymentConditions: "Free micro-task \xB7 100% accuracy required.",
-        status: "published",
-        isFeatured: false,
-        isSample: true
-      },
-      // 14 Verification-required tasks starting from $2.00+
-      {
-        jobCode: "WRK-SAMPLE-203",
-        title: "East Africa Mobile Money UX Benchmark Survey",
-        description: "Complete an in-depth 25-question verified research evaluation covering mobile banking workflows.",
-        categoryId: catBySlug.get("online-surveys"),
-        providerId: verifiedSavannah,
-        sourceUrl: "https://example.com/savannah-ai/fintech-benchmark",
-        instructions: "Provide detailed written justifications on checkout friction, USSD fallback, and confirmation clarity.",
-        requiredSkillsJson: ["Kenyan Fintech Familiarity", "Written English", "Product Feedback"],
-        difficulty: "beginner",
-        estimatedDuration: "20 mins",
-        rewardUsd: "2.00",
-        availablePositions: 60,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Submit survey completion ID and 3-sentence usability summary.",
-        paymentConditions: "Verified Member+ \xB7 Paid in USD upon QA review.",
-        status: "published",
-        isFeatured: true,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-204",
-        title: "Swahili Customer Support Intent Classification (50 Utterances)",
-        description: "Label 50 anonymized Kenyan telecom and fintech support chats into structured intent and sentiment classes.",
-        categoryId: catBySlug.get("data-labelling"),
-        providerId: verifiedSavannah,
-        sourceUrl: "https://example.com/savannah-ai/swahili-intent",
-        instructions: "Assign one primary intent tag and sentiment score (Positive, Neutral, Negative) per utterance.",
-        requiredSkillsJson: ["Fluent Swahili", "Data Labelling", "Consistency"],
-        difficulty: "beginner",
-        estimatedDuration: "25 mins",
-        rewardUsd: "2.50",
-        availablePositions: 55,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Submit labeled batch reference ID and summary count.",
-        paymentConditions: "Verified Partner \xB7 Paid in USD upon QA check.",
-        status: "published",
-        isFeatured: false,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-211",
-        title: "Spoken Swahili & Sheng Voice Prompt Recording Batch",
-        description: "Record 25 short natural voice commands for East African speech-recognition model training.",
-        categoryId: catBySlug.get("data-collection"),
-        providerId: verifiedSavannah,
-        sourceUrl: "https://example.com/savannah-ai/voice-prompts",
-        instructions: "Record in a quiet indoor setting following the exact prompt sheet without background noise.",
-        requiredSkillsJson: ["Clear Speech", "Swahili / Sheng Fluency", "Audio Hygiene"],
-        difficulty: "beginner",
-        estimatedDuration: "30 mins",
-        rewardUsd: "3.00",
-        availablePositions: 50,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Submit audio batch upload ID and recording device note.",
-        paymentConditions: "Verified Partner \xB7 Clean audio SNR check required.",
-        status: "published",
-        isFeatured: false,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-205",
-        title: "Wholesale Invoice Digitization & Ledger Reconciliation (40 Rows)",
-        description: "Transcribe and validate 40 multi-line supplier invoices into standardized SKU, tax, and USD/KES fields.",
-        categoryId: catBySlug.get("data-entry"),
-        providerId: verifiedEquinox,
-        sourceUrl: "https://example.com/equinox-vision/invoice-batch",
-        instructions: "Verify VAT subtotals and format dates in ISO YYYY-MM-DD before submitting.",
-        requiredSkillsJson: ["Spreadsheets", "Accounting Accuracy", "Data Entry"],
-        difficulty: "beginner",
-        estimatedDuration: "35 mins",
-        rewardUsd: "3.25",
-        availablePositions: 45,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Upload formatted CSV summary or paste verified reconciliation table.",
-        paymentConditions: "Verified Partner \xB7 98% field accuracy required.",
-        status: "published",
-        isFeatured: false,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-206",
-        title: "Supermarket Shelf SKU Bounding-Box Annotation",
-        description: "Draw tight bounding boxes and brand labels across 35 Kenyan retail shelf photographs.",
-        categoryId: catBySlug.get("ai-data-annotation"),
-        providerId: verifiedEquinox,
-        sourceUrl: "https://example.com/equinox-vision/shelf-sku",
-        instructions: "Box every visible beverage and consumer goods pack using the provided taxonomy codes.",
-        requiredSkillsJson: ["Bounding Boxes", "Visual Precision", "Taxonomy QA"],
-        difficulty: "intermediate",
-        estimatedDuration: "40 mins",
-        rewardUsd: "4.00",
-        availablePositions: 40,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Submit batch completion ID and occluded-item notes.",
-        paymentConditions: "Verified Partner \xB7 Paid upon IoU QA.",
-        status: "published",
-        isFeatured: false,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-207",
-        title: "SaaS Helpdesk Knowledge-Base Localization (EN to SW)",
-        description: "Translate and localize 12 concise cloud-software support articles into natural Kenyan Swahili.",
-        categoryId: catBySlug.get("translation"),
-        providerId: verifiedSavannah,
-        sourceUrl: "https://example.com/savannah-ai/sw-localization",
-        instructions: "Preserve UI button labels in English brackets while adapting explanations into clear formal Swahili.",
-        requiredSkillsJson: ["Fluent Swahili", "Technical Translation", "Localization"],
-        difficulty: "intermediate",
-        estimatedDuration: "45 mins",
-        rewardUsd: "4.50",
-        availablePositions: 35,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Paste translated markdown articles or document link.",
-        paymentConditions: "Verified Partner \xB7 Human linguistic QA.",
-        status: "published",
-        isFeatured: false,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-212",
-        title: "Remote CRM Hygiene & Lead Enrichment Operations",
-        description: "Verify business website URLs, LinkedIn handles, and operating hours for 60 East Africa B2B listings.",
-        categoryId: catBySlug.get("virtual-assistance"),
-        providerId: verifiedEquinox,
-        sourceUrl: "https://example.com/equinox-vision/crm-ops",
-        instructions: "Flag closed entities and update verified contact emails directly in the sheet template.",
-        requiredSkillsJson: ["Web Research", "CRM Operations", "Attention to Detail"],
-        difficulty: "beginner",
-        estimatedDuration: "40 mins",
-        rewardUsd: "3.75",
-        availablePositions: 40,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Submit enriched sheet URL and verification count.",
-        paymentConditions: "Verified Partner \xB7 Spot-checked by QA.",
-        status: "published",
-        isFeatured: false,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-213",
-        title: "Technical Product Guide Copywriting (800 Words)",
-        description: "Draft a clear step-by-step onboarding article covering mobile payment reconciliation for SMEs.",
-        categoryId: catBySlug.get("content-writing"),
-        providerId: verifiedSavannah,
-        sourceUrl: "https://example.com/savannah-ai/sme-guide",
-        instructions: "Write 100% original structured prose with subheadings, numbered steps, and zero AI filler.",
-        requiredSkillsJson: ["Editorial Writing", "Fintech Literacy", "Clarity"],
-        difficulty: "intermediate",
-        estimatedDuration: "50 mins",
-        rewardUsd: "5.00",
-        availablePositions: 30,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Paste article draft or shared doc URL.",
-        paymentConditions: "Verified Partner \xB7 Editorial originality check.",
-        status: "published",
-        isFeatured: false,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-103",
-        title: "Swahili-English Audio Transcription (15-Min Segment)",
-        description: "Produce clean verbatim transcripts for code-switched Kenyan business podcast audio clips.",
-        categoryId: catBySlug.get("transcription"),
-        providerId: verifiedSavannah,
-        sourceUrl: "https://example.com/savannah-ai/swahili-transcription",
-        instructions: "Include speaker labels (Speaker 1, Speaker 2) and timestamps every 60 seconds.",
-        requiredSkillsJson: ["Fluent English", "Fluent Swahili", "Audio Transcription"],
-        difficulty: "intermediate",
-        estimatedDuration: "45 mins",
-        rewardUsd: "5.50",
-        availablePositions: 30,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Paste full timestamped transcript text or document link.",
-        paymentConditions: "Verified Partner \xB7 Approved after reviewer spot-check.",
-        status: "published",
-        isFeatured: true,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-208",
-        title: "East Africa Cloud & Payments Pricing Research Brief",
-        description: "Compile an attributed comparison table of 10 regional SaaS & payment gateway fee structures.",
-        categoryId: catBySlug.get("research-assistance"),
-        providerId: verifiedSavannah,
-        sourceUrl: "https://example.com/savannah-ai/pricing-brief",
-        instructions: "Cite official pricing URLs and retrieval dates for every provider listed.",
-        requiredSkillsJson: ["Secondary Research", "Citation Discipline", "Structured Tables"],
-        difficulty: "intermediate",
-        estimatedDuration: "55 mins",
-        rewardUsd: "6.00",
-        availablePositions: 25,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Submit structured comparison table and source URLs.",
-        paymentConditions: "Verified Partner \xB7 Paid upon citation verification.",
-        status: "published",
-        isFeatured: false,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-209",
-        title: "Urban Street Pedestrian Action Video Labeling (20 Clips)",
-        description: "Track pedestrian crossing events and vehicle turn signals frame-by-frame across 20 short clips.",
-        categoryId: catBySlug.get("video-annotation"),
-        providerId: verifiedEquinox,
-        sourceUrl: "https://example.com/equinox-vision/video-events",
-        instructions: "Mark start/end timestamps for every pedestrian yield and lane-change event.",
-        requiredSkillsJson: ["Video Annotation", "Temporal Precision", "Event Tagging"],
-        difficulty: "intermediate",
-        estimatedDuration: "60 mins",
-        rewardUsd: "6.50",
-        availablePositions: 25,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Submit clip batch ID and timestamp QA summary.",
-        paymentConditions: "Verified Partner \xB7 Frame tolerance +/- 3 frames.",
-        status: "published",
-        isFeatured: false,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-210",
-        title: "STEM Calculus & Python Study Guide Review",
-        description: "Audit worked university calculus and introductory Python exercises for step-by-step clarity.",
-        categoryId: catBySlug.get("academic-tutoring"),
-        providerId: verifiedSavannah,
-        sourceUrl: "https://example.com/savannah-ai/stem-tutoring",
-        instructions: "Verify algebraic derivations, test Python snippets, and write clear hint explanations.",
-        requiredSkillsJson: ["Calculus / Python", "Pedagogical Clarity", "Technical Editing"],
-        difficulty: "intermediate",
-        estimatedDuration: "60 mins",
-        rewardUsd: "7.00",
-        availablePositions: 20,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Submit annotated solution review and correction notes.",
-        paymentConditions: "Verified Partner \xB7 Senior academic QA.",
-        status: "published",
-        isFeatured: false,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-201",
-        title: "LLM Reasoning & Factuality Side-by-Side Evaluation",
-        description: "Compare two AI assistant answers across 12 African legal and financial literacy prompts and score clarity, grounding, and tone.",
-        categoryId: catBySlug.get("ai-response-evaluation"),
-        providerId: verifiedSavannah,
-        sourceUrl: "https://example.com/savannah-ai/eval-batch-201",
-        instructions: "Evaluate Model A vs Model B using the 5-point rubric. Justify every preference with at least 40 words citing factual accuracy.",
-        requiredSkillsJson: ["Critical Reasoning", "Fact-Checking", "Rubric Grading"],
-        difficulty: "intermediate",
-        estimatedDuration: "50 mins",
-        rewardUsd: "8.50",
-        availablePositions: 35,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Submit completed evaluation table and justification notes.",
-        paymentConditions: "Verified Partner \xB7 Paid in USD upon QA review.",
-        status: "published",
-        isFeatured: true,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-202",
-        title: "AgriTech Crop Leaf Image Polygon Annotation",
-        description: "Annotate 40 high-resolution maize and coffee leaf images for blight detection training datasets.",
-        categoryId: catBySlug.get("image-annotation"),
-        providerId: verifiedEquinox,
-        sourceUrl: "https://example.com/equinox-vision/crop-polygon",
-        instructions: "Draw tight polygon boundaries around affected leaf lesions and classify severity (Mild, Moderate, Severe).",
-        requiredSkillsJson: ["Image Annotation", "Visual Precision", "Taxonomy Following"],
-        difficulty: "intermediate",
-        estimatedDuration: "60 mins",
-        rewardUsd: "9.00",
-        availablePositions: 25,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["verified", "pro", "top_rated"],
-        minTier: "verified",
-        submissionRequirements: "Provide annotation batch ID and QA summary notes.",
-        paymentConditions: "Verified Partner \xB7 IoU >= 0.85 required.",
-        status: "published",
-        isFeatured: false,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-301",
-        title: "Pro Exclusive: Swahili RLHF Instruction Prompt Authoring",
-        description: "Author 15 high-complexity multi-turn Swahili prompts and gold-standard reference responses for enterprise AI alignment.",
-        categoryId: catBySlug.get("ai-training"),
-        providerId: verifiedSavannah,
-        sourceUrl: "https://example.com/savannah-ai/pro-rlhf",
-        instructions: "Each prompt must test reasoning, summarization, or localized Kenyan context without copying public benchmarks.",
-        requiredSkillsJson: ["Native Swahili", "Prompt Engineering", "Editorial Writing"],
-        difficulty: "advanced",
-        estimatedDuration: "90 mins",
-        rewardUsd: "14.00",
-        availablePositions: 20,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["pro", "top_rated"],
-        minTier: "pro",
-        submissionRequirements: "Submit 15 prompt-response pairs in structured markdown or attachment reference.",
-        paymentConditions: "Pro-Exclusive Verified Project \xB7 Paid upon senior QA sign-off.",
-        status: "published",
-        isFeatured: true,
-        isSponsored: true,
-        isSample: true
-      },
-      {
-        jobCode: "WRK-SAMPLE-401",
-        title: "Top-Rated Exclusive: Adversarial AI Safety Red-Teaming",
-        description: "Conduct structured robustness testing on multilingual financial advisor models and document failure modes.",
-        categoryId: catBySlug.get("ai-model-testing"),
-        providerId: verifiedSavannah,
-        sourceUrl: "https://example.com/savannah-ai/top-rated-redteam",
-        instructions: "Test 20 edge-case scenarios across English and Swahili, recording exact prompts, model outputs, and severity ratings.",
-        requiredSkillsJson: ["AI Red-Teaming", "Structured QA", "Risk Categorization"],
-        difficulty: "advanced",
-        estimatedDuration: "2 hours",
-        rewardUsd: "22.00",
-        availablePositions: 15,
-        publishedAt: now,
-        deadlineAt: thirtyDaysLater,
-        eligibleTiersJson: ["top_rated"],
-        minTier: "top_rated",
-        submissionRequirements: "Submit structured safety evaluation log and evidence summary.",
-        paymentConditions: "Top-Rated Exclusive \xB7 Priority payout upon verification.",
-        status: "published",
-        isFeatured: true,
-        isSponsored: true,
-        isSample: true
+    ]);
+  }
+  const allProviders = await db.select().from(jobProviders).orderBy(jobProviders.id);
+  const verifiedSavannah = allProviders.find((p) => p.classification === "verified")?.id ?? allProviders[0].id;
+  const unverifiedPanel = allProviders.find((p) => p.classification === "unverified")?.id ?? allProviders[0].id;
+  const verifiedEquinox = allProviders.filter((p) => p.classification === "verified")[1]?.id ?? verifiedSavannah;
+  const unverifiedKazi = allProviders.filter((p) => p.classification === "unverified")[1]?.id ?? unverifiedPanel;
+  const catRows = await db.select().from(jobCategories);
+  const catBySlug = new Map(catRows.map((c) => [c.slug, c.id]));
+  const thirtyDaysLater = new Date(Date.now() + 30 * 24 * 60 * 60 * 1e3);
+  const now = /* @__PURE__ */ new Date();
+  const sampleJobs = [
+    // Only 2 Free-tier starter micro-tasks paying very small amounts ($0.01 - $0.02)
+    {
+      jobCode: "WRK-SAMPLE-101",
+      title: "Quick Store Receipt & Merchant Name Simple Entry",
+      description: "Enter merchant name, date, and total from 2 short retail receipt snippets into a clean form.",
+      categoryId: catBySlug.get("simple-entry-jobs"),
+      providerId: unverifiedPanel,
+      sourceUrl: "https://example.com/nairobi-panel/simple-entry",
+      instructions: "Type the exact merchant name and receipt total shown in the snippet and submit.",
+      requiredSkillsJson: ["Basic Typing", "Attention to Detail"],
+      difficulty: "beginner",
+      estimatedDuration: "3 mins",
+      rewardUsd: "0.01",
+      availablePositions: 50,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["free", "verified", "pro", "top_rated"],
+      minTier: "free",
+      submissionRequirements: "Submit entered merchant name and receipt total.",
+      paymentConditions: "Free micro-task \xB7 Paid in USD upon QA check.",
+      status: "published",
+      isFeatured: true,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-102",
+      title: "Basic 10-Row Excel Sheet Column Cleanup",
+      description: "Fix capitalization and remove extra spaces across 10 sample customer rows in a small Excel sheet.",
+      categoryId: catBySlug.get("simple-excel-tasks"),
+      providerId: unverifiedKazi,
+      sourceUrl: "https://example.com/kazimicro/excel-cleanup",
+      instructions: "Standardize name casing, trim extra spaces, and confirm all 10 rows match cleanly.",
+      requiredSkillsJson: ["Basic Excel", "Accuracy"],
+      difficulty: "beginner",
+      estimatedDuration: "5 mins",
+      rewardUsd: "0.02",
+      availablePositions: 40,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["free", "verified", "pro", "top_rated"],
+      minTier: "free",
+      submissionRequirements: "Paste cleaned rows or confirmation summary.",
+      paymentConditions: "Free micro-task \xB7 100% accuracy required.",
+      status: "published",
+      isFeatured: false,
+      isSponsored: false,
+      isSample: true
+    },
+    // 16 Verification-required tasks ($2.00+) across all 6 job types
+    {
+      jobCode: "WRK-SAMPLE-203",
+      title: "Simple Entry: Business Directory Contact Verification (40 Rows)",
+      description: "Check and enter verified phone numbers, opening hours, and town names for 40 local business listings.",
+      categoryId: catBySlug.get("simple-entry-jobs"),
+      providerId: verifiedEquinox,
+      sourceUrl: "https://example.com/equinox-data/directory-entry",
+      instructions: "Confirm active contact details and enter missing town and category fields cleanly.",
+      requiredSkillsJson: ["Data Entry", "Accuracy", "Basic English"],
+      difficulty: "beginner",
+      estimatedDuration: "20 mins",
+      rewardUsd: "2.00",
+      availablePositions: 60,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Submit completed batch ID and verified row count.",
+      paymentConditions: "Verified Member+ \xB7 Paid in USD upon QA review.",
+      status: "published",
+      isFeatured: false,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-204",
+      title: "Simple Excel Task: Weekly Sales Sheet Duplicate Removal & Totals",
+      description: "Remove duplicate order lines, format dates, and add SUM totals on a 120-row sales workbook.",
+      categoryId: catBySlug.get("simple-excel-tasks"),
+      providerId: verifiedEquinox,
+      sourceUrl: "https://example.com/equinox-data/excel-sales",
+      instructions: "Deduplicate matching invoice IDs, apply YYYY-MM-DD formatting, and verify column SUM totals.",
+      requiredSkillsJson: ["Microsoft Excel", "SUM Formulas", "Duplicate Cleanup"],
+      difficulty: "beginner",
+      estimatedDuration: "25 mins",
+      rewardUsd: "2.50",
+      availablePositions: 55,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Submit final sheet totals and duplicate count summary.",
+      paymentConditions: "Verified Partner \xB7 Paid in USD upon QA check.",
+      status: "published",
+      isFeatured: true,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-211",
+      title: "Simple Entry: Supplier Receipt Dates & Totals Digitization",
+      description: "Enter invoice numbers, dates, supplier names, and KES/USD amounts from 35 clear scanned receipts.",
+      categoryId: catBySlug.get("simple-entry-jobs"),
+      providerId: verifiedEquinox,
+      sourceUrl: "https://example.com/equinox-data/receipt-entry",
+      instructions: "Transcribe all 35 receipt records matching exact decimal totals without rounding.",
+      requiredSkillsJson: ["Fast Typing", "Invoice Entry", "Attention to Detail"],
+      difficulty: "beginner",
+      estimatedDuration: "30 mins",
+      rewardUsd: "2.75",
+      availablePositions: 50,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Submit batch completion reference and subtotal check.",
+      paymentConditions: "Verified Partner \xB7 Clean accuracy check required.",
+      status: "published",
+      isFeatured: false,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-205",
+      title: "Simple Entry: E-Commerce SKU & Price Tag Catalog Entry (50 Items)",
+      description: "Enter product titles, SKU codes, pack sizes, and shelf prices from retail photos into a structured sheet.",
+      categoryId: catBySlug.get("simple-entry-jobs"),
+      providerId: verifiedEquinox,
+      sourceUrl: "https://example.com/equinox-data/sku-entry",
+      instructions: "Match each product photo to its SKU code and enter the exact shelf price.",
+      requiredSkillsJson: ["Catalog Entry", "Spreadsheets", "Accuracy"],
+      difficulty: "beginner",
+      estimatedDuration: "35 mins",
+      rewardUsd: "3.25",
+      availablePositions: 45,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Upload formatted CSV summary or paste verified SKU table.",
+      paymentConditions: "Verified Partner \xB7 98% field accuracy required.",
+      status: "published",
+      isFeatured: false,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-206",
+      title: "Swahili Translation: Customer Support FAQ Localization (EN to SW)",
+      description: "Translate 15 short customer helpdesk questions and answers from English into natural Kenyan Swahili.",
+      categoryId: catBySlug.get("swahili-translation-jobs"),
+      providerId: verifiedSavannah,
+      sourceUrl: "https://example.com/savannah-ai/swahili-faq",
+      instructions: "Keep technical app terms clear and translate explanations into natural, polite Swahili.",
+      requiredSkillsJson: ["Fluent Swahili", "Fluent English", "Localization"],
+      difficulty: "beginner",
+      estimatedDuration: "35 mins",
+      rewardUsd: "3.50",
+      availablePositions: 45,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Paste translated Swahili FAQ pairs or document link.",
+      paymentConditions: "Verified Partner \xB7 Human linguistic QA.",
+      status: "published",
+      isFeatured: true,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-212",
+      title: "Simple Excel Task: Monthly Expense Sheet Formatting & Formulas",
+      description: "Clean category labels, apply currency formatting, and configure SUMIF totals in an SME expense template.",
+      categoryId: catBySlug.get("simple-excel-tasks"),
+      providerId: verifiedEquinox,
+      sourceUrl: "https://example.com/equinox-data/excel-expenses",
+      instructions: "Use clean SUMIF formulas per expense category and highlight missing receipt flags.",
+      requiredSkillsJson: ["Microsoft Excel", "SUMIF / Formulas", "Formatting"],
+      difficulty: "beginner",
+      estimatedDuration: "40 mins",
+      rewardUsd: "3.75",
+      availablePositions: 40,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Submit sheet link and reconciled category totals.",
+      paymentConditions: "Verified Partner \xB7 Spot-checked by QA.",
+      status: "published",
+      isFeatured: false,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-207",
+      title: "AI Removal Job: Humanize & Rewrite AI-Drafted Articles (4 Drafts)",
+      description: "Remove repetitive AI phrases, clich\xE9s, and robotic transitions from 4 short business drafts so they read naturally.",
+      categoryId: catBySlug.get("ai-removal-jobs"),
+      providerId: verifiedSavannah,
+      sourceUrl: "https://example.com/savannah-ai/ai-text-removal",
+      instructions: "Rewrite flagged paragraphs in crisp, natural human prose while preserving factual details.",
+      requiredSkillsJson: ["English Editing", "AI Text Cleanup", "Natural Tone"],
+      difficulty: "intermediate",
+      estimatedDuration: "40 mins",
+      rewardUsd: "4.00",
+      availablePositions: 40,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Submit cleaned human-edited drafts and change notes.",
+      paymentConditions: "Verified Partner \xB7 Human editorial QA.",
+      status: "published",
+      isFeatured: true,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-213",
+      title: "Swahili Translation: E-Commerce Product Descriptions (30 Items)",
+      description: "Translate 30 short retail and electronics product descriptions from English into clear Swahili.",
+      categoryId: catBySlug.get("swahili-translation-jobs"),
+      providerId: verifiedSavannah,
+      sourceUrl: "https://example.com/savannah-ai/swahili-products",
+      instructions: "Translate bullet features accurately without machine-translation literal errors.",
+      requiredSkillsJson: ["Fluent Swahili", "Copy Translation", "Accuracy"],
+      difficulty: "intermediate",
+      estimatedDuration: "45 mins",
+      rewardUsd: "4.50",
+      availablePositions: 35,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Paste completed Swahili product table or sheet URL.",
+      paymentConditions: "Verified Partner \xB7 Human linguistic QA.",
+      status: "published",
+      isFeatured: false,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-208",
+      title: "Simple Excel Task: Inventory CSV Validation & VLOOKUP Check",
+      description: "Cross-check 250 stock rows against a master price list using VLOOKUP/XLOOKUP and flag mismatches.",
+      categoryId: catBySlug.get("simple-excel-tasks"),
+      providerId: verifiedEquinox,
+      sourceUrl: "https://example.com/equinox-data/excel-vlookup",
+      instructions: "Match SKU codes with VLOOKUP, list unmatched rows in Tab 2, and summarize discrepancies.",
+      requiredSkillsJson: ["Excel VLOOKUP", "CSV Cleanup", "Data Validation"],
+      difficulty: "intermediate",
+      estimatedDuration: "45 mins",
+      rewardUsd: "5.00",
+      availablePositions: 30,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Submit discrepancy summary and verified workbook link.",
+      paymentConditions: "Verified Partner \xB7 Formula audit required.",
+      status: "published",
+      isFeatured: false,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-103",
+      title: "AI Removal Job: Strip AI Phrasing & Formatting Clutter from Emails",
+      description: "Clean up 12 outreach and client onboarding emails by removing stiff AI wording and fixing natural greetings.",
+      categoryId: catBySlug.get("ai-removal-jobs"),
+      providerId: verifiedSavannah,
+      sourceUrl: "https://example.com/savannah-ai/ai-email-removal",
+      instructions: "Replace generic AI filler sentences with concise, realistic human business language.",
+      requiredSkillsJson: ["Business Writing", "AI Cleanup", "Tone Editing"],
+      difficulty: "intermediate",
+      estimatedDuration: "45 mins",
+      rewardUsd: "5.50",
+      availablePositions: 30,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Paste all 12 human-revised email templates.",
+      paymentConditions: "Verified Partner \xB7 Original human voice QA.",
+      status: "published",
+      isFeatured: false,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-209",
+      title: "Swahili Translation: Audio Podcast Subtitle Translation (15 Mins)",
+      description: "Translate and time-align a 15-minute Swahili-English business interview into clean English and Swahili subtitles.",
+      categoryId: catBySlug.get("swahili-translation-jobs"),
+      providerId: verifiedSavannah,
+      sourceUrl: "https://example.com/savannah-ai/swahili-subtitles",
+      instructions: "Translate code-switched Swahili/English dialogue cleanly while preserving speaker tone.",
+      requiredSkillsJson: ["Native Swahili", "English Fluency", "Subtitle Translation"],
+      difficulty: "intermediate",
+      estimatedDuration: "55 mins",
+      rewardUsd: "6.00",
+      availablePositions: 25,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Submit SRT/timestamped translation text.",
+      paymentConditions: "Verified Partner \xB7 Bilingual QA check.",
+      status: "published",
+      isFeatured: false,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-210",
+      title: "Prompt Writing Job: Practical Business & Swahili Task Prompts (15 Sets)",
+      description: "Write 15 detailed real-world prompts covering invoices, customer replies, and Swahili translation workflows.",
+      categoryId: catBySlug.get("prompt-writing-jobs"),
+      providerId: verifiedSavannah,
+      sourceUrl: "https://example.com/savannah-ai/prompt-sets",
+      instructions: "Each prompt must include role, context, constraints, and expected output format.",
+      requiredSkillsJson: ["Prompt Writing", "Clear Instructions", "Structured Thinking"],
+      difficulty: "intermediate",
+      estimatedDuration: "50 mins",
+      rewardUsd: "6.50",
+      availablePositions: 30,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Submit 15 structured prompt cards and sample expected outputs.",
+      paymentConditions: "Verified Partner \xB7 Quality & originality review.",
+      status: "published",
+      isFeatured: true,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-202",
+      title: "AI Removal Job: Image Background & Watermark Artifact Cleanup QA",
+      description: "Inspect 40 edited product images to remove leftover AI halo edges, smudged text, or background artifacts.",
+      categoryId: catBySlug.get("ai-removal-jobs"),
+      providerId: verifiedEquinox,
+      sourceUrl: "https://example.com/equinox-data/ai-artifact-removal",
+      instructions: "Flag or clean leftover AI background artifacts and ensure clean product outlines across all 40 images.",
+      requiredSkillsJson: ["Visual QA", "Image Cleanup", "Attention to Detail"],
+      difficulty: "intermediate",
+      estimatedDuration: "60 mins",
+      rewardUsd: "7.00",
+      availablePositions: 25,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Submit cleaned image batch ID and artifact QA log.",
+      paymentConditions: "Verified Partner \xB7 Clean edge QA required.",
+      status: "published",
+      isFeatured: false,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-201",
+      title: "AI Job: Side-by-Side AI Answer Accuracy & Tone Grading",
+      description: "Compare two AI assistant responses across 12 African legal and financial prompts and score factuality and clarity.",
+      categoryId: catBySlug.get("ai-jobs"),
+      providerId: verifiedSavannah,
+      sourceUrl: "https://example.com/savannah-ai/eval-batch-201",
+      instructions: "Grade Response A vs Response B using the 5-point rubric and write a concise justification for each.",
+      requiredSkillsJson: ["Critical Reasoning", "Fact-Checking", "AI Evaluation"],
+      difficulty: "intermediate",
+      estimatedDuration: "50 mins",
+      rewardUsd: "8.50",
+      availablePositions: 35,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["verified", "pro", "top_rated"],
+      minTier: "verified",
+      submissionRequirements: "Submit completed evaluation table and justification notes.",
+      paymentConditions: "Verified Partner \xB7 Paid in USD upon QA review.",
+      status: "published",
+      isFeatured: true,
+      isSponsored: false,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-301",
+      title: "Pro Exclusive Prompt Writing: Multi-Turn Swahili AI Prompts",
+      description: "Author 15 multi-turn Swahili and English instruction prompts with gold-standard reference responses.",
+      categoryId: catBySlug.get("prompt-writing-jobs"),
+      providerId: verifiedSavannah,
+      sourceUrl: "https://example.com/savannah-ai/pro-prompts",
+      instructions: "Test reasoning, summarization, and localized Kenyan business scenarios with original non-templated prompts.",
+      requiredSkillsJson: ["Native Swahili", "Prompt Writing", "Editorial Clarity"],
+      difficulty: "advanced",
+      estimatedDuration: "90 mins",
+      rewardUsd: "14.00",
+      availablePositions: 20,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["pro", "top_rated"],
+      minTier: "pro",
+      submissionRequirements: "Submit 15 multi-turn prompt-response pairs in structured markdown.",
+      paymentConditions: "Pro-Exclusive Verified Project \xB7 Paid upon senior QA sign-off.",
+      status: "published",
+      isFeatured: false,
+      isSponsored: true,
+      isSample: true
+    },
+    {
+      jobCode: "WRK-SAMPLE-401",
+      title: "Top-Rated Exclusive AI Job: Model Edge-Case & Safety Testing",
+      description: "Conduct structured robustness testing on multilingual AI models and document hallucination or safety failures.",
+      categoryId: catBySlug.get("ai-jobs"),
+      providerId: verifiedSavannah,
+      sourceUrl: "https://example.com/savannah-ai/top-rated-ai",
+      instructions: "Test 20 edge-case scenarios across English and Swahili, recording exact prompts, model outputs, and severity ratings.",
+      requiredSkillsJson: ["AI Testing", "Structured QA", "Risk Categorization"],
+      difficulty: "advanced",
+      estimatedDuration: "2 hours",
+      rewardUsd: "22.00",
+      availablePositions: 15,
+      publishedAt: now,
+      deadlineAt: thirtyDaysLater,
+      eligibleTiersJson: ["top_rated"],
+      minTier: "top_rated",
+      submissionRequirements: "Submit structured safety evaluation log and evidence summary.",
+      paymentConditions: "Top-Rated Exclusive \xB7 Priority payout upon verification.",
+      status: "published",
+      isFeatured: false,
+      isSponsored: true,
+      isSample: true
+    }
+  ];
+  for (const job of sampleJobs) {
+    await db.insert(jobs).values(job).onConflictDoUpdate({
+      target: jobs.jobCode,
+      set: {
+        title: job.title,
+        description: job.description,
+        categoryId: job.categoryId,
+        providerId: job.providerId,
+        sourceUrl: job.sourceUrl,
+        instructions: job.instructions,
+        requiredSkillsJson: job.requiredSkillsJson,
+        difficulty: job.difficulty,
+        estimatedDuration: job.estimatedDuration,
+        rewardUsd: job.rewardUsd,
+        eligibleTiersJson: job.eligibleTiersJson,
+        minTier: job.minTier,
+        submissionRequirements: job.submissionRequirements,
+        paymentConditions: job.paymentConditions,
+        isFeatured: job.isFeatured,
+        isSponsored: job.isSponsored,
+        updatedAt: now
       }
-    ];
-    await db.insert(jobs).values(sampleJobs).onConflictDoNothing();
+    });
   }
   const partnerCount = await db.select({ count: sql`count(*)::int` }).from(affiliatePartners);
   if ((partnerCount[0]?.count ?? 0) === 0) {
@@ -3671,7 +3767,7 @@ router4.get("/providers", async (_req, res) => {
     const [providers, verifications, categories] = await Promise.all([
       db.select().from(jobProviders).orderBy(desc4(jobProviders.createdAt)),
       db.select().from(providerVerifications).orderBy(desc4(providerVerifications.verifiedAt)),
-      db.select().from(jobCategories).orderBy(jobCategories.sortOrder)
+      db.select().from(jobCategories).where(eq9(jobCategories.isActive, true)).orderBy(jobCategories.sortOrder)
     ]);
     return res.json({ providers, verifications, categories });
   } catch (error) {
@@ -4760,7 +4856,12 @@ function createApiApp() {
   });
   app.use(express.json({ limit: "2mb" }));
   app.get("/api/health", (_req, res) => {
-    res.json({ ok: true, service: "workaby-api" });
+    res.json({
+      ok: true,
+      service: "workaby-api",
+      dbConfigured: Boolean(process.env.SQL_HOST || process.env.DATABASE_URL || process.env.POSTGRES_URL),
+      sessionSecretConfigured: Boolean(process.env.SESSION_SECRET?.trim())
+    });
   });
   const rateHits = /* @__PURE__ */ new Map();
   app.use("/api", (req, res, next) => {
@@ -4778,13 +4879,33 @@ function createApiApp() {
     next();
   });
   app.use("/api", async (_req, res, next) => {
+    if (!process.env.SQL_HOST && !process.env.DATABASE_URL && !process.env.POSTGRES_URL) {
+      return res.status(503).json({
+        error: "Database environment variables are not configured. Set DATABASE_URL in Vercel.",
+        code: "DB_NOT_CONFIGURED"
+      });
+    }
     try {
       await ensureSeeded();
       next();
     } catch (error) {
       console.error("Database bootstrap error:", error);
+      const pgCode = String(error?.code || error?.cause?.code || "");
+      if (pgCode === "42P01") {
+        return res.status(503).json({
+          error: "Database tables are missing. Push the Drizzle schema to your PostgreSQL database (npm run db:push) and retry.",
+          code: "DB_SCHEMA_MISSING"
+        });
+      }
+      if (pgCode === "28P01" || pgCode === "28000") {
+        return res.status(503).json({
+          error: "Database authentication failed. Please verify your DATABASE_URL credentials.",
+          code: "DB_AUTH_FAILED"
+        });
+      }
       return res.status(503).json({
-        error: "Database connection unavailable. Please verify database environment variables."
+        error: "Database connection unavailable. Please verify database environment variables.",
+        code: "DB_UNAVAILABLE"
       });
     }
   });

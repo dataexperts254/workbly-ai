@@ -735,7 +735,7 @@ export function AdminPortal({
               {route === '/admin/categories' && (
                 <div className="bg-white border border-slate-200 rounded-xl p-6">
                   <h1 className="font-display text-xl font-bold mb-4">
-                    17 Configured Marketplace Categories
+                    {providersData.categories.length} Configured Job Categories
                   </h1>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                     {providersData.categories.map((c: any) => (
